@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>دومينيون — الإصدار 2.0 | محاكاة الحضارات والإمبراطوريات الكوكبية</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <!-- =================================================================
+       1. الشاشة الرئيسية السينمائية (Animated 3D Earth Background!)
+       ================================================================= -->
+  <div id="main-menu" class="fixed inset-0 z-[120] bg-[#060b12] flex items-center justify-center overflow-hidden">
+    <canvas id="menu-bg-canvas" class="absolute inset-0 w-full h-full"></canvas>
+    <div class="absolute inset-0 bg-gradient-to-l from-[#070c14]/92 via-[#070c14]/60 to-transparent pointer-events-none"></div>
+
+    <div class="relative z-10 w-full max-w-6xl mx-auto px-6 sm:px-10 flex flex-col md:flex-row items-center justify-between gap-8">
+      <!-- يمين: الشعار والقائمة الرئيسية -->
+      <div class="w-full max-w-sm space-y-5">
+        <div>
+          <div class="text-xs font-bold tracking-widest text-[#ebd096]/90 mb-1">محاكاة الحضارات والإمبراطوريات الكوكبية</div>
+          <h1 class="font-atlas text-5xl sm:text-6xl font-bold text-[#efe9dc] drop-shadow-lg leading-none">دومينيون</h1>
+          <div class="text-xs text-[#9aa7b8] mt-2">الإصدار الثاني <span class="num">2.0</span> · خريطة عالم حقيقية بتقسيمات إدارية كاملة</div>
+        </div>
+        <div class="space-y-2.5">
+          <button id="mm-new" class="menu-btn primary"><span>بدء لعبة جديدة</span><i data-lucide="play" class="w-4 h-4"></i></button>
+          <button id="mm-continue" class="menu-btn hidden"><span>متابعة اللعبة المحفوظة</span><i data-lucide="rotate-cw" class="w-4 h-4 text-[#ebd096]"></i></button>
+          <button id="mm-scenarios" class="menu-btn"><span>اختيار سيناريو</span><i data-lucide="scroll-text" class="w-4 h-4 text-[#8cb6d6]"></i></button>
+          <button id="mm-guide" class="menu-btn"><span>الموسوعة والدليل</span><i data-lucide="book-open" class="w-4 h-4 text-[#91dbb2]"></i></button>
+          <button id="mm-settings" class="menu-btn"><span>الإعدادات</span><i data-lucide="sliders-horizontal" class="w-4 h-4 text-[#9aa7b8]"></i></button>
+          <button id="mm-credits" class="menu-btn"><span>حقوق اللعبة</span><i data-lucide="award" class="w-4 h-4 text-[#c9a25e]"></i></button>
+        </div>
+      </div>
+
+      <!-- يسار: بطاقة لمحة عن العالم الحي -->
+      <div class="hidden md:block max-w-xs bg-[#141c26]/70 backdrop-blur-md border border-[#324356] rounded-2xl p-5 text-xs space-y-2.5 text-[#d5dce6]">
+        <div class="font-bold text-[#ebd096] text-sm">عالم حي مترابط بالكامل</div>
+        <p class="leading-relaxed text-[#b4c0cf]">أدر دولتك على مستوى كل محافظة وولاية حقيقية: ابنِ المصانع والطرق والمستشفيات، جنّد القوات، وخُض الحروب، ثم انطلق إلى المجموعة الشمسية لتقسيم الكواكب وتأسيس المستعمرات.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================
+       2. شاشة اختيار السيناريو المستقلة
+       ================================================================= -->
+  <div id="scenario-screen" class="hidden fixed inset-0 z-[115] bg-[#0a0f16]/95 flex items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-4xl max-h-[90vh] bg-[#18202a] border border-[#3d4d5f] rounded-2xl flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-6 py-4 border-b border-[#2f3c4c] bg-[#131922] flex items-center justify-between">
+        <div>
+          <h2 class="font-atlas text-2xl font-bold text-[#ebd096]">اختيار السيناريو والحقبة</h2>
+          <p class="text-xs text-[#9aa7b8]">اختر نقطة البداية وشكل العالم قبل تحديد دولتك.</p>
+        </div>
+        <button id="btn-scn-back" class="ui-btn px-3.5 py-1.5">العودة</button>
+      </div>
+      <div id="scenario-list" class="flex-1 overflow-y-auto scroll-thin p-5 grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </div>
+  </div>
+
+  <!-- =================================================================
+       3. شاشة اختيار الدولة (بيانات حقيقية شاملة + إعدادات الحملة)
+       ================================================================= -->
+  <div id="nation-select" class="hidden fixed inset-0 z-[110] bg-[#0a0f16]/96 flex items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-6xl max-h-[93vh] bg-[#18202a] border border-[#3d4d5f] rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-[#2f3c4c] bg-[#131922] flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-atlas text-2xl font-bold text-[#ebd096]">اختيار الدولة وبدء الحملة</h2>
+          <p class="text-xs text-[#9aa7b8]">السيناريو: <strong id="ns-scenario-name" class="text-[#efe9dc]">العالم الحديث 2027</strong> · اختر دولتك ثم اضبط الصعوبة والزمن.</p>
+        </div>
+        <button id="btn-ns-back" class="ui-btn px-3.5 py-1.5">القائمة الرئيسية</button>
+      </div>
+      <div class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+        <!-- قائمة الدول -->
+        <div class="lg:w-[34%] border-b lg:border-b-0 lg:border-l border-[#2f3c4c] flex flex-col min-h-0 bg-[#141b24]">
+          <div class="p-3 border-b border-[#26313e]">
+            <input id="start-search" type="text" placeholder="ابحث عن دولة أو عاصمة..." class="w-full px-3.5 py-2 rounded-lg bg-[#0e141b] border border-[#344354] text-sm text-[#efe9dc] placeholder-[#6e7d90] focus:outline-none focus:border-[#c9a25e]" />
+          </div>
+          <div id="start-nation-list" class="flex-1 overflow-y-auto scroll-thin p-3 space-y-2"></div>
+        </div>
+        <!-- ملف الدولة + إعدادات البداية -->
+        <div class="flex-1 flex flex-col min-h-0 bg-[#18202a]">
+          <div id="start-dossier" class="flex-1 overflow-y-auto scroll-thin p-5 space-y-4"></div>
+          <div class="px-5 py-3.5 border-t border-[#2f3c4c] bg-[#131922] flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div class="flex flex-wrap items-center gap-3">
+              <label class="flex items-center gap-1.5">
+                <span class="text-[#9aa7b8]">الصعوبة:</span>
+                <select id="opt-diff" class="bg-[#212c39] border border-[#3a4a5e] rounded-lg px-2.5 py-1.5 text-[#efe9dc]">
+                  <option value="easy">سهلة</option>
+                  <option value="normal" selected>متوسطة</option>
+                  <option value="hard">صعبة</option>
+                </select>
+              </label>
+              <label class="flex items-center gap-1.5">
+                <span class="text-[#9aa7b8]">الأحداث العشوائية:</span>
+                <input type="checkbox" id="opt-rand-events" checked class="accent-[#c9a25e]" />
+              </label>
+            </div>
+            <button id="btn-confirm-start" class="ui-btn primary px-6 py-2.5 text-sm">
+              <i data-lucide="flag" class="w-4 h-4"></i>
+              تأكيد الدولة وبدء اللعب
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================
+       4. واجهة اللعب الرئيسية (مساحات ثابتة وأزرار متباعدة)
+       ================================================================= -->
+  <div id="app-shell">
+    <header id="top-bar" class="flex items-center justify-between gap-4 px-4 min-w-0">
+      <div class="flex items-center gap-3 shrink-0">
+        <button id="btn-menu-home" class="flex items-center gap-2 hover:opacity-85 cursor-pointer" title="القائمة الرئيسية">
+          <span class="font-atlas text-xl font-bold text-[#ebd096]">دومينيون</span>
+        </button>
+        <span class="text-[#39485a]">|</span>
+        <div class="flex items-center gap-2">
+          <span id="top-flag" class="text-lg">🇪🇬</span>
+          <span id="top-nation-name" class="text-sm font-bold truncate max-w-[120px]">مصر</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5 shrink-0">
+        <button id="btn-play-pause" class="ui-btn py-1.5 px-3" title="تشغيل / إيقاف (Space)">
+          <i data-lucide="play" class="w-3.5 h-3.5 text-[#c9a25e]" id="icon-play"></i>
+          <span id="lbl-play" class="text-xs font-bold">متوقف</span>
+        </button>
+        <div class="flex items-center gap-1 rounded-lg border border-[#314050] bg-[#121820] p-1">
+          <button class="speed-btn px-2.5 py-0.5 text-xs font-bold rounded text-[#ebd096] bg-[#2a3645] cursor-pointer" data-speed="1">1×</button>
+          <button class="speed-btn px-2.5 py-0.5 text-xs font-bold rounded text-[#8f9eb0] hover:text-white cursor-pointer" data-speed="5">5×</button>
+          <button class="speed-btn px-2.5 py-0.5 text-xs font-bold rounded text-[#8f9eb0] hover:text-white cursor-pointer" data-speed="20">20×</button>
+        </div>
+        <div class="hidden sm:flex flex-col leading-tight pr-1">
+          <span id="top-date" class="num text-xs font-bold">2027-01-01</span>
+          <span id="top-season" class="text-[10px] text-[#8cb6d6]">شتاء · 12:00</span>
+        </div>
+      </div>
+
+      <div class="hidden xl:flex items-center gap-5 text-xs font-semibold shrink-0">
+        <span class="flex items-center gap-1.5" title="الخزينة الوطنية"><i data-lucide="coins" class="w-4 h-4 text-[#c9a25e]"></i><span id="res-treasury" class="num">$95B</span></span>
+        <span class="flex items-center gap-1.5" title="صافي الطاقة"><i data-lucide="zap" class="w-4 h-4 text-[#dec068]"></i><span id="res-energy" class="num">60 GW</span></span>
+        <span class="flex items-center gap-1.5" title="إجمالي القوات"><i data-lucide="shield" class="w-4 h-4 text-[#c25555]"></i><span id="res-troops" class="num">54k</span></span>
+        <span class="flex items-center gap-1.5" title="السبائك"><i data-lucide="box" class="w-4 h-4 text-[#9aa7b8]"></i><span id="res-alloys" class="num">140</span></span>
+        <span class="flex items-center gap-1.5" title="البحث العلمي"><i data-lucide="flask-conical" class="w-4 h-4 text-[#6ca0c4]"></i><span id="res-science" class="num">42</span></span>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-save-game" class="ui-btn px-2.5 py-1.5" title="حفظ اللعبة"><i data-lucide="save" class="w-4 h-4 text-[#91dbb2]"></i></button>
+        <button id="btn-toggle-settings" class="ui-btn px-2.5 py-1.5" title="الإعدادات"><i data-lucide="sliders-horizontal" class="w-4 h-4"></i></button>
+        <button id="btn-toggle-sound" class="ui-btn px-2.5 py-1.5" title="الصوت"><i data-lucide="volume-2" class="w-4 h-4 text-[#5ca07a]" id="icon-sound"></i></button>
+        <button id="btn-toggle-insp" class="ui-btn px-2.5 py-1.5 active-tab" title="لوحة الإدارة"><i data-lucide="panel-left" class="w-4 h-4"></i></button>
+      </div>
+    </header>
+
+    <nav id="side-rail" class="flex flex-col items-center justify-between py-3 px-2 gap-3 overflow-y-auto scroll-thin">
+      <div class="flex flex-row md:flex-col items-center gap-2">
+        <button class="rail-btn active" data-layer="earth" title="خريطة الأرض المدمجة"><i data-lucide="globe" class="w-4 h-4"></i><span>الأرض</span></button>
+        <button class="rail-btn" data-layer="solar" title="المجموعة الشمسية"><i data-lucide="orbit" class="w-4 h-4"></i><span>الكواكب</span></button>
+        <button class="rail-btn" data-layer="galaxy" title="خريطة المجرة"><i data-lucide="sparkles" class="w-4 h-4"></i><span>المجرة</span></button>
+      </div>
+      <div class="hidden md:block w-10 border-t border-[#2f3c4c]"></div>
+      <div class="flex flex-row md:flex-col items-center gap-2">
+        <button id="btn-open-military" class="rail-btn" title="القيادة العسكرية"><i data-lucide="swords" class="w-4 h-4 text-[#e07070]"></i><span>الجيش</span></button>
+        <button id="btn-open-tech" class="rail-btn" title="الأبحاث والعلوم"><i data-lucide="network" class="w-4 h-4 text-[#6ca0c4]"></i><span>الأبحاث</span></button>
+        <button id="btn-open-space" class="rail-btn" title="الفضاء"><i data-lucide="rocket" class="w-4 h-4 text-[#b39ddb]"></i><span>الفضاء</span></button>
+      </div>
+    </nav>
+
+    <main id="map-stage">
+      <canvas id="sim-canvas"></canvas>
+
+      <div id="earth-ov-bar" class="absolute top-3 right-3 flex flex-wrap items-center gap-2 z-10">
+        <button class="ov-btn ui-btn py-1.5 px-3 text-xs active-tab" data-ov="realistic">طبيعية</button>
+        <button class="ov-btn ui-btn py-1.5 px-3 text-xs" data-ov="political">التقسيم الإداري</button>
+        <button class="ov-btn ui-btn py-1.5 px-3 text-xs" data-ov="military">عسكرية</button>
+        <button class="ov-btn ui-btn py-1.5 px-3 text-xs" data-ov="resources">الموارد</button>
+        <button id="btn-globe-toggle" class="ui-btn py-1.5 px-3 text-xs">كرة ثلاثية</button>
+      </div>
+
+      <div id="planet-back-bar" class="hidden absolute top-3 right-3 items-center gap-2 z-10">
+        <button id="btn-back-solar" class="ui-btn primary py-1.5 px-3.5 text-xs"><i data-lucide="arrow-right" class="w-4 h-4"></i> العودة للمجموعة الشمسية</button>
+        <span id="planet-view-title" class="px-3 py-1.5 rounded-lg bg-[#161e28]/92 border border-[#3a4a5e] text-xs font-bold text-[#ebd096]">خريطة الكوكب</span>
+      </div>
+
+      <div class="absolute bottom-3 left-3 flex items-center gap-1.5 bg-[#151d27]/92 border border-[#314050] rounded-lg p-1.5 z-10">
+        <button id="btn-zoom-in" class="w-8 h-8 flex items-center justify-center rounded-md hover:bg-[#263241] text-[#efe9dc] text-base font-bold cursor-pointer">+</button>
+        <button id="btn-zoom-out" class="w-8 h-8 flex items-center justify-center rounded-md hover:bg-[#263241] text-[#efe9dc] text-base font-bold cursor-pointer">−</button>
+        <button id="btn-zoom-reset" class="w-8 h-8 flex items-center justify-center rounded-md hover:bg-[#263241] text-[#9aa7b8] text-sm cursor-pointer">↺</button>
+        <span id="lbl-zoom" class="num px-2 text-xs text-[#9aa7b8]">1.2×</span>
+      </div>
+
+      <div id="res-legend" class="hidden absolute bottom-3 right-3 bg-[#151d27]/94 border border-[#314050] rounded-lg px-3.5 py-2 text-xs flex flex-wrap items-center gap-4 z-10 text-[#d8e0ea]">
+        <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-[#e69f00] inline-block"></i>نفط وغاز</span>
+        <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-[#56b4e9] inline-block"></i>مياه وزراعة</span>
+        <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-[#00a878] inline-block"></i>معادن نادرة</span>
+        <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-[#f0dc42] inline-block"></i>طاقة شمسية</span>
+        <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-[#a8b3c2] inline-block"></i>حديد ومناجم</span>
+      </div>
+
+      <div id="hover-tooltip" class="hidden pointer-events-none absolute z-30 bg-[#141b24]/95 border border-[#3d4d5f] rounded-lg px-3 py-2 text-xs shadow-xl max-w-[235px]"></div>
+    </main>
+
+    <aside id="inspector-pane">
+      <div class="px-4 py-3 border-b border-[#2f3c4c] bg-[#141b24] flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span id="insp-flag" class="text-xl leading-none">🇪🇬</span>
+          <h2 id="insp-title" class="font-atlas text-lg font-bold text-[#efe9dc] truncate">القاهرة الكبرى</h2>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="insp-tag" class="text-[10px] font-bold px-2 py-0.5 rounded bg-[#c9a25e]/15 text-[#ebd096] border border-[#c9a25e]/40">محافظة</span>
+          <button id="btn-close-insp" class="text-[#8f9eb0] hover:text-white cursor-pointer md:hidden"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+      </div>
+      <div id="insp-body" class="flex-1 overflow-y-auto scroll-thin p-4 space-y-3.5 text-xs"></div>
+    </aside>
+
+    <footer id="bottom-bar" class="flex items-center justify-between px-4 text-xs text-[#8f9eb0] gap-4">
+      <div class="flex items-center gap-2.5 min-w-0 truncate">
+        <span class="w-2 h-2 rounded-full bg-[#5ca07a] shrink-0"></span>
+        <span id="foot-log" class="truncate text-[#d5dce6]">جاهز لبدء الحملة.</span>
+      </div>
+      <div class="flex items-center gap-4 shrink-0">
+        <button id="foot-tech-btn" class="hover:text-[#ebd096] cursor-pointer flex items-center gap-1.5">
+          <span class="text-[#6ca0c4] font-semibold">البحث:</span>
+          <span id="foot-tech-name" class="text-[#efe9dc]">لا يوجد</span>
+          <span id="foot-tech-pct" class="num text-[#6ca0c4]"></span>
+        </button>
+        <span class="text-[#39485a]">|</span>
+        <span id="foot-layer" class="font-semibold">الأرض · خريطة موحدة</span>
+        <span id="foot-fps" class="num text-[#5ca07a]">60 FPS</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- =================================================================
+       5. نافذة إدارة المحافظة / الولاية (بناء وتطوير شامل من 6 أقسام!)
+       ================================================================= -->
+  <div id="province-modal" class="hidden fixed inset-0 z-[90] bg-black/80 flex items-center justify-center p-3 sm:p-5">
+    <div class="w-full max-w-5xl h-[88vh] bg-[#171f28] border border-[#3d4d5f] rounded-2xl flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-3.5 border-b border-[#2f3c4c] bg-[#121820] flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 id="pm-title" class="font-atlas text-xl font-bold text-[#ebd096]">إدارة المحافظة</h2>
+          <p id="pm-sub" class="text-xs text-[#9aa7b8]">البناء والتطوير الصناعي والزراعي والخدمي والعسكري</p>
+        </div>
+        <button id="btn-close-pm" class="ui-btn px-3 py-1.5"><i data-lucide="x" class="w-4 h-4"></i> إغلاق</button>
+      </div>
+      <!-- شريط الأقسام -->
+      <div id="pm-tabs" class="px-4 py-2.5 border-b border-[#2f3c4c] bg-[#141b24] flex items-center gap-2 overflow-x-auto scroll-thin shrink-0"></div>
+      <!-- المحتوى -->
+      <div id="pm-body" class="flex-1 overflow-y-auto scroll-thin p-4 sm:p-5"></div>
+    </div>
+  </div>
+
+  <!-- نافذة القيادة العسكرية -->
+  <div id="military-modal" class="hidden fixed inset-0 z-[90] bg-black/80 flex items-center justify-center p-3 sm:p-5">
+    <div class="w-full max-w-5xl max-h-[90vh] bg-[#171f28] border border-[#3d4d5f] rounded-2xl flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-3.5 border-b border-[#2f3c4c] bg-[#121820] flex items-center justify-between">
+        <div>
+          <h2 class="font-atlas text-xl font-bold text-[#ebd096]">القيادة العسكرية وهيئة الأركان</h2>
+          <p class="text-xs text-[#9aa7b8]">جنّد القوات، تابع الحروب، أو خُض الاشتباك التكتيكي.</p>
+        </div>
+        <button id="btn-close-military" class="ui-btn px-3 py-1.5"><i data-lucide="x" class="w-4 h-4"></i> إغلاق</button>
+      </div>
+      <div class="flex-1 overflow-y-auto scroll-thin p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="space-y-3">
+          <h3 class="text-xs font-bold text-[#ebd096]">تشكيل وتجنيد القوات</h3>
+          <div id="mil-recruit-list" class="space-y-2.5"></div>
+          <div class="bg-[#121820] border border-[#2f3c4c] rounded-xl p-3.5 space-y-2 text-xs">
+            <div class="font-bold text-[#e58686]">سجل الحروب الجارية</div>
+            <div id="mil-wars-list" class="space-y-1.5 text-[#d5dce6]"></div>
+          </div>
+        </div>
+        <div class="space-y-3">
+          <h3 class="text-xs font-bold text-[#ebd096]">ساحة المعركة التكتيكية</h3>
+          <div class="h-56 bg-[#1a281d] border border-[#2f3c4c] rounded-xl overflow-hidden"><canvas id="tactical-canvas" class="w-full h-full block"></canvas></div>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
+            <div class="flex items-center gap-4">
+              <span class="text-[#ebd096]">قواتك: <strong id="tac-b-str" class="num">100%</strong></span>
+              <span class="text-[#e58686]">الخصم: <strong id="tac-r-str" class="num">100%</strong></span>
+            </div>
+            <div class="flex items-center gap-2">
+              <select id="tac-stance" class="bg-[#1b242f] border border-[#3b4b5e] text-[#efe9dc] rounded-lg px-2.5 py-1.5 text-xs">
+                <option value="balanced">تقدم متوازن</option>
+                <option value="flank">التفاف مدرع</option>
+                <option value="defend">دفاع محصن</option>
+                <option value="artillery">تمهيد مدفعي</option>
+              </select>
+              <button id="btn-tac-engage" class="ui-btn danger">بدء الاشتباك</button>
+              <button id="btn-tac-reset" class="ui-btn">إعادة</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة الأبحاث -->
+  <div id="tech-modal" class="hidden fixed inset-0 z-[90] bg-black/80 flex items-center justify-center p-3 sm:p-5">
+    <div class="w-full max-w-6xl h-[88vh] bg-[#171f28] border border-[#3d4d5f] rounded-2xl flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-3.5 border-b border-[#2f3c4c] bg-[#121820] flex items-center justify-between">
+        <div>
+          <h2 class="font-atlas text-xl font-bold text-[#ebd096]">شبكة العلوم والتقنية (20 فرعاً)</h2>
+          <p class="text-xs text-[#9aa7b8]">كل تقنية تفتح قدرات مدنية وصناعية وعسكرية وفضائية حقيقية.</p>
+        </div>
+        <button id="btn-close-tech" class="ui-btn px-3 py-1.5"><i data-lucide="x" class="w-4 h-4"></i> إغلاق</button>
+      </div>
+      <div class="flex-1 flex flex-col md:flex-row min-h-0">
+        <div id="tech-branches" class="md:w-56 border-b md:border-b-0 md:border-l border-[#2f3c4c] bg-[#121820] overflow-x-auto md:overflow-y-auto scroll-thin p-2.5 flex md:flex-col gap-1.5 shrink-0"></div>
+        <div class="flex-1 flex flex-col min-w-0 min-h-0">
+          <div class="h-44 border-b border-[#2f3c4c] bg-[#0e141c] relative shrink-0"><canvas id="tech-graph-canvas" class="w-full h-full block cursor-pointer"></canvas></div>
+          <div id="tech-cards" class="flex-1 overflow-y-auto scroll-thin p-4 grid grid-cols-1 lg:grid-cols-2 gap-3"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة الفضاء -->
+  <div id="space-modal" class="hidden fixed inset-0 z-[90] bg-black/80 flex items-center justify-center p-3 sm:p-5">
+    <div class="w-full max-w-4xl max-h-[86vh] bg-[#171f28] border border-[#3d4d5f] rounded-2xl flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-3.5 border-b border-[#2f3c4c] bg-[#121820] flex items-center justify-between">
+        <div>
+          <h2 class="font-atlas text-xl font-bold text-[#ebd096]">العمليات الفضائية ومنصة الإطلاق</h2>
+          <p class="text-xs text-[#9aa7b8]">فصل واضح بين الحقائق الفلكية والتقنيات المستقبلية.</p>
+        </div>
+        <button id="btn-close-space" class="ui-btn px-3 py-1.5"><i data-lucide="x" class="w-4 h-4"></i> إغلاق</button>
+      </div>
+      <div class="flex-1 overflow-y-auto scroll-thin p-5 grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div class="space-y-3"><h3 class="text-xs font-bold text-[#9aa7b8]">البعثات المتاحة</h3><div id="space-options" class="space-y-2.5"></div></div>
+        <div class="space-y-3"><h3 class="text-xs font-bold text-[#9aa7b8]">المركبات النشطة</h3><div id="space-active" class="space-y-2.5"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة الإعدادات -->
+  <div id="settings-popover" class="hidden fixed top-16 left-4 z-[130] w-80 bg-[#1a222d] border border-[#3d4d5f] rounded-xl shadow-2xl p-4 text-xs space-y-3.5">
+    <div class="flex items-center justify-between border-b border-[#2f3c4c] pb-2">
+      <span class="font-bold text-sm text-[#efe9dc]">الإعدادات العامة</span>
+      <button id="btn-close-settings" class="text-[#8f9eb0] hover:text-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+    </div>
+    <div>
+      <label class="text-[11px] font-semibold text-[#9aa7b8] block mb-1.5">جودة الجرافيكس</label>
+      <div class="grid grid-cols-3 gap-2">
+        <button class="q-btn ui-btn py-1.5 text-xs active-tab" data-q="high">عالية</button>
+        <button class="q-btn ui-btn py-1.5 text-xs" data-q="balanced">متوازنة</button>
+        <button class="q-btn ui-btn py-1.5 text-xs" data-q="eco">خفيفة</button>
+      </div>
+    </div>
+    <div class="space-y-2.5 text-[#d5dce6]">
+      <label class="flex items-center justify-between cursor-pointer"><span>استخدام الأرقام العربية (١٢٣)</span><input type="checkbox" id="opt-ar-nums" class="accent-[#c9a25e]" /></label>
+      <label class="flex items-center justify-between cursor-pointer"><span>حدود التقسيم الإداري</span><input type="checkbox" id="opt-provinces" checked class="accent-[#c9a25e]" /></label>
+      <label class="flex items-center justify-between cursor-pointer"><span>دورة الليل والنهار وإضاءة المدن</span><input type="checkbox" id="opt-daynight" checked class="accent-[#c9a25e]" /></label>
+      <label class="flex items-center justify-between cursor-pointer"><span>السحب والطقس</span><input type="checkbox" id="opt-weather" checked class="accent-[#c9a25e]" /></label>
+      <label class="flex items-center justify-between cursor-pointer"><span>حركة التجارة والطيران</span><input type="checkbox" id="opt-traffic" checked class="accent-[#c9a25e]" /></label>
+    </div>
+    <div class="border-t border-[#2f3c4c] pt-3 space-y-2">
+      <div class="flex items-center justify-between">
+        <span class="font-bold text-[#ebd096] text-[11px]">فهرس SQL وكاش الرامات (RAM Cache)</span>
+        <span id="idb-status" class="text-[10px] px-1.5 py-0.5 rounded bg-[#233229] text-[#91dbb2]">جاهز</span>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5 text-[10px] text-[#b4c0cf]">
+        <div class="bg-[#121820] border border-[#2a3645] rounded px-2 py-1 flex justify-between"><span>فهارس SQL</span><strong id="db-idx-count" class="text-[#ebd096]">0</strong></div>
+        <div class="bg-[#121820] border border-[#2a3645] rounded px-2 py-1 flex justify-between"><span>سجلات مفهرسة</span><strong id="db-rec-count" class="text-[#efe9dc]">0</strong></div>
+        <div class="bg-[#121820] border border-[#2a3645] rounded px-2 py-1 flex justify-between"><span>إصابة الكاش</span><strong id="cache-hit-rate" class="text-[#91dbb2]">0%</strong></div>
+        <div class="bg-[#121820] border border-[#2a3645] rounded px-2 py-1 flex justify-between"><span>ذاكرة الكاش</span><strong id="cache-mem" class="text-[#efe9dc]">0 KB</strong></div>
+      </div>
+      <div class="text-[10px] text-[#8f9eb0] flex justify-between">
+        <span>العناصر المخزنة بالرامات: <strong id="cache-entries" class="text-[#d5dce6]">0</strong></span>
+        <span>LRU · Max 1024</span>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5 pt-1">
+        <button id="btn-rebuild-idx" class="ui-btn py-1 text-[10px]">بناء الفهارس</button>
+        <button id="btn-clear-cache" class="ui-btn py-1 text-[10px]">مسح الكاش</button>
+        <button id="btn-export-sql" class="ui-btn primary py-1 text-[10px]">تصدير SQL</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة الموسوعة والدليل -->
+  <div id="guide-modal" class="hidden fixed inset-0 z-[130] bg-black/80 flex items-center justify-center p-4">
+    <div class="w-full max-w-2xl bg-[#18202a] border border-[#3d4d5f] rounded-2xl p-6 space-y-4 text-sm">
+      <div class="flex items-center justify-between border-b border-[#2f3c4c] pb-3">
+        <h2 class="font-atlas text-2xl font-bold text-[#ebd096]">الموسوعة والدليل السريع</h2>
+        <button id="btn-close-guide" class="ui-btn px-3 py-1">إغلاق</button>
+      </div>
+      <div class="space-y-3 text-xs leading-relaxed text-[#d5dce6]">
+        <p><strong class="text-[#ebd096]">1. الخريطة الموحدة:</strong> كلما كبّرت الخريطة أو ضغطت على أي دولة، تظهر تقسيماتها الإدارية الحقيقية (محافظات لمصر، ولايات لأمريكا، أقاليم لفرنسا، ولايات اتحادية لألمانيا).</p>
+        <p><strong class="text-[#ebd096]">2. إدارة المحافظات:</strong> اضغط على أي محافظة تابعة لدولتك ثم افتح <strong>إدارة المحافظة</strong> لبناء المصانع، الطرق، محطات الطاقة، المزارع، المستشفيات، والقواعد العسكرية.</p>
+        <p><strong class="text-[#ebd096]">3. الجيش والحروب:</strong> استخدم زر <strong>الجيش</strong> أو لوحة المحافظة لتجنيد القوات، إعلان الحرب، ومهاجمة الولايات لضمها لدولتك.</p>
+        <p><strong class="text-[#ebd096]">4. الفضاء والكواكب:</strong> افتح شاشة <strong>الكواكب</strong> ثم اضغط على أي كوكب لدخول خريطته المقسمة لولايات وتأسيس المستعمرات.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة حقوق اللعبة -->
+  <div id="credits-modal" class="hidden fixed inset-0 z-[130] bg-black/80 flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-[#18202a] border border-[#3d4d5f] rounded-2xl p-6 text-center space-y-4">
+      <h2 class="font-atlas text-3xl font-bold text-[#ebd096]">دومينيون 2.0</h2>
+      <p class="text-xs text-[#b4c0cf] leading-relaxed">محاكاة حضارية واستراتيجية عربية بتقنيات خرائط Natural Earth 50m وتقسيم Voronoi الإداري التفاعلي ونظام إدارة المحافظات والاستعمار الكوكبي.</p>
+      <button id="btn-close-credits" class="ui-btn primary px-6 py-2">إغلاق</button>
+    </div>
+  </div>
+
+  <script src="js/audio.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/sql-cache.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
